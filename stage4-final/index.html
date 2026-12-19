@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mind Reader - Final</title>
+<style>
+:root{--ink:#14213D;--bg:#F2F4F8;--card:#fff;--comp:#3B3FA8;--you:#0F766E;--muted:#4A5568;--track:#E2E6EE}
+@media (prefers-color-scheme:dark){:root{--ink:#E8ECF4;--bg:#0F1522;--card:#1B2438;--muted:#A9B4C8;--track:#2C3752}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;padding:20px}
+main{max-width:1150px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1{margin:0;font-size:2rem}h2{margin:0 0 10px;font-size:1.1rem}
+p{margin:4px 0 0;color:var(--muted)}
+.top{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.seg{display:flex;gap:6px}
+.seg button,.btn{min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer;font-size:.95rem}
+.seg button.on,.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.hide{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.card{background:var(--card);border-radius:16px;padding:20px}
+.col{flex:1;min-width:300px;display:flex;flex-direction:column;gap:20px}
+.duel{display:flex;flex-wrap:wrap;gap:16px}
+.box{flex:1;min-width:200px;border-radius:14px;padding:16px;color:#fff;display:flex;flex-direction:column;gap:6px}
+.comp{background:var(--comp)}.you{background:var(--you)}
+.big{font-size:3rem;font-weight:700;line-height:1.1}
+.hash{font-family:monospace;font-size:.8rem;word-break:break-all}
+.moves{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+.moves button{flex:1;min-width:110px;min-height:80px;border-radius:14px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font-size:1.1rem;font-weight:600;cursor:pointer}
+.moves button:disabled{opacity:.45;cursor:not-allowed}
+.moves button:hover:not(:disabled){background:var(--ink);color:var(--bg)}
+.score{display:flex;gap:12px}.score div{flex:1}.score b{display:block;font-size:2rem}
+.bar{position:relative;height:18px;border-radius:9px;background:var(--track);overflow:hidden;margin-top:6px}
+.fill{height:100%;background:var(--comp);width:0;transition:width .3s}
+.mark{position:absolute;left:33.3%;top:0;height:100%;border-left:2px dashed var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:30px}
+.chip{width:30px;height:30px;border-radius:8px;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:.85rem}
+.chip.w{background:var(--comp)}.chip.l{background:var(--you)}.chip.t{background:#6B7280}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{padding:6px;text-align:center;border-bottom:1px solid var(--track)}
+th:first-child,td:first-child{text-align:left}
+.note{font-size:.85rem;color:var(--muted)}
+.blind .reveal{display:none!important}
+.why{font-size:1.15rem;line-height:1.5;margin:0;color:var(--ink)}
+.badge{display:inline-block;margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--track);font-weight:600;font-size:.9rem}
+input[type=text]{min-height:44px;padding:0 12px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font-size:1rem;width:140px}
+ul{margin:0;padding-left:18px;line-height:1.6}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+  <div><h1>Mind Reader</h1><p>A Rock-Paper-Scissors game that learns how you play and shows how it guessed.</p><p class="note">Full version. <a href="https://mind-reader-prototype.netlify.app/ " style="color:inherit">Open the Stage 3 prototype</a></p></div>
+  <div class="ctl">
+    <div class="seg" id="modeSeg"><button data-mode="learning" class="on">Learning</button><button data-mode="random">Random</button></div>
+    <div class="seg" id="ruleSeg"><button data-rule="A">Rule A</button><button data-rule="B" class="on">Rule B</button><button data-rule="C">Rule C</button></div>
+    <label><input type="checkbox" id="expToggle"> Experiment mode</label>
+  </div>
+</div>
+
+<div class="card hide" id="exp">
+  <h2>Experiment</h2>
+  <div class="ctl">
+    <label>Player ID <input type="text" id="idIn" placeholder="e.g. P07"></label>
+    <button class="btn pri" id="startBtn">Start</button>
+    <button class="btn hide" id="contBtn">Continue to next block</button>
+    <button class="btn" id="nextBtn">Next player</button>
+    <button class="btn" id="discardBtn">Discard this player</button>
+    <button class="btn" id="dlBtn">Download CSV (all players)</button>
+  </div>
+  <p id="status">Enter a player ID and press Start. The mode and the reasoning are hidden until the player finishes.</p>
+  <div id="msg" style="margin-top:10px"></div>
+</div>
+
+<div class="row">
+  <div class="col">
+    <div class="card">
+      <div class="duel">
+        <div class="box comp"><div>Computer</div><div class="big" id="compShown">?</div>
+          <div class="note" style="color:#fff">Locked before your click. Fingerprint:</div><div class="hash" id="hash">...</div></div>
+        <div class="box you"><div>You</div><div class="big" id="youShown">-</div><div id="result" aria-live="polite">Pick a move to start.</div></div>
+      </div>
+      <div class="moves"><button id="b-rock" disabled>Rock</button><button id="b-paper" disabled>Paper</button><button id="b-scissors" disabled>Scissors</button></div>
+    </div>
+    <div class="card reveal"><h2>How I guessed</h2><p class="why" id="why">After your first round I will explain every guess here.</p></div>
+    <div class="card"><h2>Proof: computer chose first</h2>
+      <div id="proof" class="hash">Play a round to see the reveal and check.</div>
+      <span class="badge" id="integ">Verified rounds: 0 of 0</span></div>
+  </div>
+  <div class="col">
+    <div class="card">
+      <h2>Score</h2>
+      <div class="score"><div><b id="sComp">0</b>Computer</div><div><b id="sYou">0</b>You</div><div><b id="sTie">0</b>Ties</div></div>
+      <div class="reveal"><p id="rate" style="margin-top:12px">Computer win rate: 0%</p>
+      <div class="bar"><div class="fill" id="fill"></div><div class="mark"></div></div>
+      <p class="note">Dashed line: 33.3%, what pure luck gives.</p>
+      <p id="rate10" style="margin-top:12px">Last 10 rounds: -</p>
+      <div class="bar"><div class="fill" id="fill10" style="background:var(--you)"></div><div class="mark"></div></div></div>
+    </div>
+    <div class="card"><h2>Your moves so far</h2><div class="chips" id="history"></div>
+      <p class="note">Blue: computer won. Green: you won. Grey: tie.</p></div>
+    <div class="card reveal"><h2>What I learned about you</h2><ul id="learned"><li>Play a few rounds first.</li></ul></div>
+    <div class="card reveal"><h2>Counts</h2>
+      <table><thead><tr><th>After your move</th><th>Rock</th><th>Paper</th><th>Scissors</th></tr></thead><tbody id="counts"></tbody></table>
+      <p class="note">Overall: <span id="overall"></span></p></div>
+  </div>
+</div>
+</main>
+<script>
+const MOVES=["rock","paper","scissors"], BEATS={rock:"paper",paper:"scissors",scissors:"rock"}, IDX={rock:0,paper:1,scissors:2};
+const WORD={same:"repeated the same move",up:"moved to the next move (rock, paper, scissors, rock)",down:"moved to the previous move"};
+const $=id=>document.getElementById(id);
+const E=()=>({rock:0,paper:0,scissors:0});
+const rnd=n=>Math.floor(Math.random()*n);
+const randomMove=()=>MOVES[rnd(3)];
+const fresh=()=>({history:[],rows:[],score:{comp:0,you:0,tie:0},overall:E(),after:{rock:E(),paper:E(),scissors:E()},
+  rel:{won:{same:0,up:0,down:0},lost:{same:0,up:0,down:0},tie:{same:0,up:0,down:0}},lastRes:null,lastMove:null});
+let S=fresh(), cfg={mode:"learning",rule:"B"}, pending=null, allRows=[], integ={ok:0,total:0};
+let exp={on:false,player:null,blocks:[],bi:0,rib:0,state:"idle"};
+
+function current(){
+  if(!exp.on) return cfg;
+  const b=exp.blocks[exp.bi];
+  if(b.mode==="random") return {mode:"random",rule:"none"};
+  return {mode:"learning",rule:exp.rib<15?b.r1:b.r2};
+}
+function topCount(c){
+  const best=Math.max(c.rock,c.paper,c.scissors), t=MOVES.filter(m=>c[m]===best);
+  return {g:t[rnd(t.length)],best,total:c.rock+c.paper+c.scissors,tied:t.length>1};
+}
+// The computer decides here. This function never receives the click.
+function decide(c){
+  if(c.mode==="random") return {move:randomMove(),why:"I picked at random, with no memory of your moves."};
+  let g=null,why="";
+  if(c.rule==="A"&&S.history.length>=3){const t=topCount(S.overall);g=t.g;why="Overall you played "+g+" "+t.best+" out of "+t.total+" times"+(t.tied?" (tied, so I chose one at random)":"");}
+  else if(c.rule==="B"&&S.lastMove){const t=topCount(S.after[S.lastMove]);if(t.total>=2){g=t.g;why="After "+S.lastMove+" you played "+g+" "+t.best+" out of "+t.total+" times"+(t.tied?" (tied, so I chose one at random)":"");}}
+  else if(c.rule==="C"&&S.lastRes){
+    const r=S.rel[S.lastRes],tot=r.same+r.up+r.down;
+    if(tot>=2){const best=Math.max(r.same,r.up,r.down),k=["same","up","down"].filter(x=>r[x]===best),rk=k[rnd(k.length)];
+      g=MOVES[(IDX[S.lastMove]+{same:0,up:1,down:2}[rk])%3];
+      why="After you "+(S.lastRes==="tie"?"tied":S.lastRes)+" you "+WORD[rk]+" "+best+" out of "+tot+" times";}}
+  if(!g) return {move:randomMove(),why:"Not enough history for this rule yet, so I guessed randomly."};
+  return {move:BEATS[g],guess:g,why:why+", so I expected "+g+" and played "+BEATS[g]+"."};
+}
+function sha256js(str){
+  const bytes=Array.from(new TextEncoder().encode(str));
+  const primes=[];for(let n=2;primes.length<64;n++){if(primes.every(p=>n%p))primes.push(n);}
+  const frac=x=>Math.floor((x-Math.floor(x))*4294967296)>>>0;
+  const K=primes.map(p=>frac(Math.cbrt(p)));
+  let H=primes.slice(0,8).map(p=>frac(Math.sqrt(p)));
+  const bits=bytes.length*8; bytes.push(0x80);
+  while(bytes.length%64!==56) bytes.push(0);
+  for(let i=7;i>=0;i--) bytes.push(i>3?0:(bits>>>(i*8))&255);
+  const rotr=(x,n)=>(x>>>n)|(x<<(32-n));
+  for(let o=0;o<bytes.length;o+=64){
+    const w=new Array(64);
+    for(let i=0;i<16;i++) w[i]=((bytes[o+4*i]<<24)|(bytes[o+4*i+1]<<16)|(bytes[o+4*i+2]<<8)|bytes[o+4*i+3])>>>0;
+    for(let i=16;i<64;i++){const s0=rotr(w[i-15],7)^rotr(w[i-15],18)^(w[i-15]>>>3),s1=rotr(w[i-2],17)^rotr(w[i-2],19)^(w[i-2]>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0;}
+    let [a,b,c,d,e,f,g,h]=H;
+    for(let i=0;i<64;i++){
+      const t1=(h+(rotr(e,6)^rotr(e,11)^rotr(e,25))+((e&f)^(~e&g))+K[i]+w[i])>>>0;
+      const t2=((rotr(a,2)^rotr(a,13)^rotr(a,22))+((a&b)^(a&c)^(b&c)))>>>0;
+      h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
+    }
+    const v=[a,b,c,d,e,f,g,h];H=H.map((x,i)=>(x+v[i])>>>0);
+  }
+  return H.map(x=>x.toString(16).padStart(8,"0")).join("");
+}
+async function sha256(t){
+  if(window.crypto&&crypto.subtle){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");}catch(e){}}
+  return sha256js(t);
+}
+const salt=()=>{const u=new Uint8Array(6);if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(u);else for(let i=0;i<6;i++)u[i]=Math.floor(Math.random()*256);return Array.from(u,b=>b.toString(16).padStart(2,"0")).join("");};
+const setBtns=on=>MOVES.forEach(m=>$("b-"+m).disabled=!on);
+
+// STEP 1: computer chooses and locks its move BEFORE the player can click
+async function startRound(){
+  if(exp.on&&exp.state!=="play"){setBtns(false);return;}
+  const c=current(), d=decide(c), s=salt(), h=await sha256(d.move+":"+s);
+  pending={...d,cfg:c,rib:exp.rib,salt:s,hash:h,committedAt:Date.now()};
+  $("hash").textContent=h; $("compShown").textContent="?";
+  setBtns(true);
+}
+function outcome(p,c){return p===c?"tie":(BEATS[p]===c?"comp":"you");}
+
+async function play(pm){
+  if(!pending) return;
+  setBtns(false);
+  const clickedAt=Date.now(), L=pending; pending=null;
+  const res=outcome(pm,L.move), prev=S.lastMove;
+  if(prev&&S.lastRes) S.rel[S.lastRes][["same","up","down"][(IDX[pm]-IDX[prev]+3)%3]]++;
+  S.score[res]++; S.history.push(pm); S.overall[pm]++;
+  if(prev) S.after[prev][pm]++;
+  S.lastMove=pm; S.lastRes=res==="tie"?"tie":(res==="you"?"won":"lost");
+  const row={player_id:exp.on?exp.player:"free",mode:L.cfg.mode,rule:L.cfg.rule,round:exp.on?L.rib+1:S.history.length,player_move:pm,computer_move:L.move,result:res==="comp"?"computer_win":res==="you"?"player_win":"tie",guess:L.guess||"",committed_at:L.committedAt,clicked_at:clickedAt};
+  S.rows.push(row); allRows.push(row);
+  $("youShown").textContent=pm; $("compShown").textContent=L.move;
+  $("result").textContent=res==="tie"?"Tie.":res==="comp"?"Computer wins this round.":"You win this round!";
+  $("why").textContent=L.why;
+  const chk=await sha256(L.move+":"+L.salt), ok=chk===L.hash;
+  integ.total++; if(ok&&L.committedAt<=clickedAt) integ.ok++;
+  $("proof").innerHTML="Locked "+new Date(L.committedAt).toLocaleTimeString()+", clicked "+new Date(clickedAt).toLocaleTimeString()+".<br>Move: "+L.move+", salt: "+L.salt+"<br>Before click: "+L.hash+"<br>Recomputed: "+chk+"<br><b>"+(ok?"Match: the move was not changed after your click.":"MISMATCH")+"</b>";
+  $("integ").textContent="Verified rounds (hash matches and locked before click): "+integ.ok+" of "+integ.total;
+  if(exp.on){exp.rib++; if(exp.rib===30){ if(exp.bi===exp.blocks.length-1){exp.state="done";finish();}else{exp.state="between";$("contBtn").classList.remove("hide");$("msg").textContent="Block finished. Short break, then press Continue.";}}}
+  render();
+  startRound();
+}
+
+function learned(){
+  const n=S.history.length, li=[];
+  if(n>=5){const t=topCount(S.overall);li.push("You played "+t.g+" most: "+Math.round(100*t.best/n)+"% of your moves.");}
+  const w=S.rel.won,wt=w.same+w.up+w.down;
+  if(wt>=3) li.push("After winning you repeated your move "+w.same+" out of "+wt+" times.");
+  const l=S.rel.lost,lt=l.same+l.up+l.down;
+  if(lt>=3) li.push("After losing you changed your move "+(l.up+l.down)+" out of "+lt+" times.");
+  let bestP=0,txt="";
+  MOVES.forEach(m=>{const t=topCount(S.after[m]);if(t.total>=3&&t.best/t.total>bestP){bestP=t.best/t.total;txt="Strongest habit: after "+m+" you play "+t.g+" "+t.best+" out of "+t.total+" times.";}});
+  if(txt) li.push(txt);
+  $("learned").innerHTML=(li.length?li:["Play a few rounds first."]).map(x=>"<li>"+x+"</li>").join("");
+}
+function render(){
+  document.body.classList.toggle("blind",exp.on&&exp.state!=="done");
+  const n=S.history.length;
+  $("sComp").textContent=S.score.comp;$("sYou").textContent=S.score.you;$("sTie").textContent=S.score.tie;
+  const pct=n?100*S.score.comp/n:0;
+  $("rate").textContent="Computer win rate: "+pct.toFixed(1)+"% over "+n+" rounds"; $("fill").style.width=pct+"%";
+  const last=S.rows.slice(-10), w=last.filter(r=>r.result==="computer_win").length, p10=last.length?100*w/last.length:0;
+  $("rate10").textContent="Last 10 rounds: "+(last.length?p10.toFixed(0)+"% ("+w+" of "+last.length+")":"-"); $("fill10").style.width=p10+"%";
+  $("history").innerHTML=S.rows.map(r=>'<span class="chip '+(r.result==="computer_win"?"w":r.result==="player_win"?"l":"t")+'" title="'+r.player_move+'">'+r.player_move[0].toUpperCase()+'</span>').join("");
+  $("counts").innerHTML=MOVES.map(m=>"<tr><td>"+m+"</td><td>"+S.after[m].rock+"</td><td>"+S.after[m].paper+"</td><td>"+S.after[m].scissors+"</td></tr>").join("");
+  $("overall").textContent="rock "+S.overall.rock+", paper "+S.overall.paper+", scissors "+S.overall.scissors;
+  learned();
+  if(exp.on&&exp.state!=="idle") $("status").textContent="Player "+exp.player+": block "+(exp.bi+1)+" of "+exp.blocks.length+", round "+Math.min(exp.rib+1,30)+" of 30"+(exp.state==="done"?" (finished)":"");
+}
+function rate(rows){return rows.length?(100*rows.filter(r=>r.result==="computer_win").length/rows.length).toFixed(1)+"% ("+rows.length+" rounds)":"-";}
+function finish(){
+  const R=S.rows, L=R.filter(r=>r.mode==="learning"), Rn=R.filter(r=>r.mode==="random");
+  $("msg").innerHTML="<b>Player "+exp.player+" finished.</b> Computer win rate: learning "+rate(L)+", random "+rate(Rn)+". Rule A "+rate(L.filter(r=>r.rule==="A"))+", Rule B "+rate(L.filter(r=>r.rule==="B"))+". Download the CSV, then press Next player.";
+}
+const expRows=()=>allRows.filter(r=>r.player_id!=="free");
+function csv(){
+  const cols=["player_id","mode","rule","round","player_move","computer_move","result","guess","committed_at","clicked_at"];
+  return [cols.join(",")].concat(expRows().map(r=>cols.map(c=>r[c]).join(","))).join("\n");
+}
+function resetSession(){
+  S=fresh();pending=null;$("youShown").textContent="-";$("result").textContent="Pick a move to start.";
+  $("why").textContent="After your first round I will explain every guess here.";
+  $("proof").textContent="Play a round to see the reveal and check.";$("compShown").textContent="?";$("hash").textContent="...";
+  setBtns(false);render();
+}
+function syncUI(){
+  $("modeSeg").classList.toggle("hide",exp.on);$("ruleSeg").classList.toggle("hide",exp.on||cfg.mode==="random");
+  $("exp").classList.toggle("hide",!exp.on);
+  document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.mode===cfg.mode));
+  document.querySelectorAll("#ruleSeg button").forEach(b=>b.classList.toggle("on",b.dataset.rule===cfg.rule));
+}
+MOVES.forEach(m=>$("b-"+m).addEventListener("click",()=>play(m)));
+document.querySelectorAll("#modeSeg button").forEach(b=>b.addEventListener("click",()=>{cfg.mode=b.dataset.mode;syncUI();resetSession();startRound();}));
+document.querySelectorAll("#ruleSeg button").forEach(b=>b.addEventListener("click",()=>{cfg.rule=b.dataset.rule;syncUI();resetSession();startRound();}));
+$("expToggle").addEventListener("change",e=>{
+  exp={on:e.target.checked,player:null,blocks:[],bi:0,rib:0,state:"idle"};
+  syncUI();resetSession();$("msg").textContent="";$("contBtn").classList.add("hide");
+  $("status").textContent="Enter a player ID and press Start. The mode and the reasoning are hidden until the player finishes.";
+  if(!exp.on) startRound();
+});
+$("startBtn").addEventListener("click",()=>{
+  const id=$("idIn").value.trim(), num=parseInt(id.replace(/\D/g,""),10);
+  if(!id||isNaN(num)||num<1){$("status").textContent="Enter a player ID that contains a number, like P07.";return;}
+  if(allRows.some(r=>r.player_id===id.toUpperCase())){$("status").textContent="Player ID "+id.toUpperCase()+" is already used. Use a new ID, or press Discard this player first.";return;}
+  resetSession();
+  const first=Math.floor((num-1)/2)%2===0?"A":"B", second=first==="A"?"B":"A";
+  const L={mode:"learning",r1:first,r2:second}, R={mode:"random"};
+  exp={on:true,player:id.toUpperCase(),blocks:num%2===1?[L,R]:[R,L],bi:0,rib:0,state:"play"};
+  $("msg").textContent="";$("contBtn").classList.add("hide");render();startRound();
+});
+$("contBtn").addEventListener("click",()=>{exp.bi++;exp.rib=0;exp.state="play";$("contBtn").classList.add("hide");$("msg").textContent="";render();startRound();});
+$("nextBtn").addEventListener("click",()=>{exp={on:true,player:null,blocks:[],bi:0,rib:0,state:"idle"};$("idIn").value="";$("msg").textContent="";$("contBtn").classList.add("hide");resetSession();$("status").textContent="Enter a player ID and press Start. The mode and the reasoning are hidden until the player finishes.";});
+$("discardBtn").addEventListener("click",()=>{
+  const id=exp.player||$("idIn").value.trim().toUpperCase();
+  allRows=allRows.filter(r=>r.player_id!==id);
+  exp={on:true,player:null,blocks:[],bi:0,rib:0,state:"idle"};
+  $("contBtn").classList.add("hide");resetSession();
+  $("msg").textContent="Rounds for "+id+" were discarded. Enter a new ID and press Start.";
+});
+$("dlBtn").addEventListener("click",()=>{
+  if(!expRows().length){$("msg").textContent="No experiment rounds recorded yet.";return;}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv()],{type:"text/csv"}));a.download="mind_reader_results.csv";a.click();
+});
+window.addEventListener("beforeunload",e=>{if(expRows().length){e.preventDefault();e.returnValue="";}});
+
+syncUI();render();
+startRound();
+</script>
+</body>
+</html>
