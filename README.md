@@ -22,4 +22,3 @@ Open index.html in a browser, or visit the live link. No installs, no libraries.
 - docs/: report and screenshots
 - data/: experiment CSV files
 
-Author: Radheshyam Bharat Tomar
